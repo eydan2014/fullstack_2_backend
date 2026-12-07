@@ -57,6 +57,15 @@ public class UsuarioService {
     }
 
     @Transactional
+    public UsuarioRespuesta crearProfesional(String actorId, DatosUsuario datos) {
+        bloquearCuenta(actorId, actorId);
+        if (datos.rol() != Rol.NUTRICIONISTA) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona el rol Nutricionista.");
+        }
+        return guardarNuevo(datos);
+    }
+
+    @Transactional
     public UsuarioRespuesta editar(String actorId, String id, DatosUsuario datos) {
         Usuario cuenta = bloquearCuenta(actorId, id);
         if (actorId.equals(id) && datos.rol() != Rol.ADMINISTRADOR) {
