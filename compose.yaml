@@ -1,0 +1,83 @@
+x-backend: &backend
+  depends_on:
+    mysql:
+      condition: service_healthy
+
+x-entorno-backend: &entorno-backend
+  SPRING_PROFILES_ACTIVE: mysql
+  NUTRIVIDA_SERVER_ADDRESS: 0.0.0.0
+  NUTRIVIDA_INTERNO_CLAVE: ${NUTRIVIDA_INTERNO_CLAVE:?Configura NUTRIVIDA_INTERNO_CLAVE}
+  NUTRIVIDA_ACCESO_URL: http://acceso:8081
+  NUTRIVIDA_AGENDA_URL: http://agenda:8082
+
+services:
+  frontend:
+    build:
+      context: ../fullstack_2
+      args:
+        VITE_NUTRIVIDA_MAPA_LAT: ${VITE_NUTRIVIDA_MAPA_LAT:-}
+        VITE_NUTRIVIDA_MAPA_LNG: ${VITE_NUTRIVIDA_MAPA_LNG:-}
+        VITE_NUTRIVIDA_MAPA_DIRECCION: ${VITE_NUTRIVIDA_MAPA_DIRECCION:-}
+    ports:
+      - "${NUTRIVIDA_WEB_PORT:-8080}:80"
+    depends_on:
+      - acceso
+      - agenda
+      - historial
+
+  acceso:
+    <<: *backend
+    build:
+      context: ./NutriVida_Backend
+      args:
+        SERVICIO: acceso
+    environment:
+      <<: *entorno-backend
+      NUTRIVIDA_ACCESO_DB_URL: jdbc:mysql://mysql:3306/nutrivida_acceso
+      NUTRIVIDA_ACCESO_DB_USUARIO: nutrivida
+      NUTRIVIDA_ACCESO_DB_CLAVE: ${NUTRIVIDA_MYSQL_CLAVE:?Configura NUTRIVIDA_MYSQL_CLAVE}
+      NUTRIVIDA_JWT_CLAVE: ${NUTRIVIDA_JWT_CLAVE:?Configura NUTRIVIDA_JWT_CLAVE}
+      NUTRIVIDA_ADMIN_CORREO: ${NUTRIVIDA_ADMIN_CORREO:?Configura NUTRIVIDA_ADMIN_CORREO}
+      NUTRIVIDA_ADMIN_CLAVE: ${NUTRIVIDA_ADMIN_CLAVE:?Configura NUTRIVIDA_ADMIN_CLAVE}
+
+  agenda:
+    <<: *backend
+    build:
+      context: ./NutriVida_Backend
+      args:
+        SERVICIO: agenda
+    environment:
+      <<: *entorno-backend
+      NUTRIVIDA_AGENDA_DB_URL: jdbc:mysql://mysql:3306/nutrivida_agenda
+      NUTRIVIDA_AGENDA_DB_USUARIO: nutrivida
+      NUTRIVIDA_AGENDA_DB_CLAVE: ${NUTRIVIDA_MYSQL_CLAVE:?Configura NUTRIVIDA_MYSQL_CLAVE}
+
+  historial:
+    <<: *backend
+    build:
+      context: ./NutriVida_Backend
+      args:
+        SERVICIO: historial
+    environment:
+      <<: *entorno-backend
+      NUTRIVIDA_HISTORIAL_DB_URL: jdbc:mysql://mysql:3306/nutrivida_historial
+      NUTRIVIDA_HISTORIAL_DB_USUARIO: nutrivida
+      NUTRIVIDA_HISTORIAL_DB_CLAVE: ${NUTRIVIDA_MYSQL_CLAVE:?Configura NUTRIVIDA_MYSQL_CLAVE}
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_USER: nutrivida
+      MYSQL_PASSWORD: ${NUTRIVIDA_MYSQL_CLAVE:?Configura NUTRIVIDA_MYSQL_CLAVE}
+    volumes:
+      - mysql-datos:/var/lib/mysql
+      - ./NutriVida_Backend/despliegue/mysql-init.sql:/docker-entrypoint-initdb.d/01-nutrivida.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" nutrivida_historial -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+volumes:
+  mysql-datos:
