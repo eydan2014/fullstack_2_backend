@@ -34,11 +34,13 @@ public class ServicioController {
     }
 
     @GetMapping("/servicios")
+    @SecurityRequirement(name = "jwt")
     public List<Servicio> listar() {
         return servicio.listar();
     }
 
     @GetMapping("/servicios/{id}")
+    @SecurityRequirement(name = "jwt")
     @ApiResponse(responseCode = "200", description = "Servicio encontrado")
     @ApiResponse(responseCode = "404", description = "Servicio no encontrado", content = @Content)
     public ResponseEntity<Servicio> buscar(@PathVariable("id") String id) {
