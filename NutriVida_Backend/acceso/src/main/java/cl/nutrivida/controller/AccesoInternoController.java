@@ -2,6 +2,7 @@ package cl.nutrivida.controller;
 
 import cl.nutrivida.dto.DatosUsuario;
 import cl.nutrivida.dto.UsuarioRespuesta;
+import cl.nutrivida.dto.UsuarioEstado;
 import cl.nutrivida.interno.EnlaceInterno;
 import cl.nutrivida.interno.EnlaceInterno.Cuenta;
 import cl.nutrivida.interno.EnlaceInterno.Identidad;
@@ -44,5 +45,12 @@ public class AccesoInternoController {
                                   @RequestParam String actor, @Valid @RequestBody DatosUsuario datos) {
         EnlaceInterno.verificar(clave, acceso);
         return usuarios.crearProfesional(actor, datos);
+    }
+    @PostMapping("/profesionales/{id}/estado")
+    public UsuarioRespuesta estado(@PathVariable String id, @RequestParam String actor,
+                                   @RequestHeader(EnlaceInterno.CABECERA) String acceso,
+                                   @Valid @RequestBody UsuarioEstado estado) {
+        EnlaceInterno.verificar(clave, acceso);
+        return usuarios.cambiarEstadoProfesional(actor, id, estado.activo());
     }
 }

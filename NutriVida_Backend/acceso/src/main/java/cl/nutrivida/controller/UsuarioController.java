@@ -4,6 +4,11 @@ import cl.nutrivida.dto.DatosUsuario;
 import cl.nutrivida.dto.UsuarioEstado;
 import cl.nutrivida.dto.UsuarioRespuesta;
 import cl.nutrivida.service.UsuarioService;
+import cl.nutrivida.interno.EnlaceInterno;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -28,8 +33,12 @@ import org.springframework.web.server.ResponseStatusException;
 public class UsuarioController {
     private final UsuarioService usuarios;
 
-    public UsuarioController(UsuarioService usuarios) {
+    private final RestClient agenda;
+
+    public UsuarioController(UsuarioService usuarios, @Value("${nutrivida.agenda.url}") String url,
+                             @Value("${nutrivida.interno.clave}") String clave) {
         this.usuarios = usuarios;
+        this.agenda = EnlaceInterno.cliente(url, clave);
     }
 
     @GetMapping("/me")
@@ -62,7 +71,19 @@ public class UsuarioController {
     @PatchMapping("/{id}/estado")
     public UsuarioRespuesta estado(JwtAuthenticationToken actor, @PathVariable String id,
                                     @Valid @RequestBody UsuarioEstado estado) {
-        return usuarios.cambiarEstado(actor.getName(), id, estado.activo());
+        if (!usuarios.buscar(id).rol().equals("NUTRICIONISTA")) {
+            return usuarios.cambiarEstado(actor.getName(), id, estado.activo());
+        }
+        try {
+            return agenda.post().uri(uri -> uri.path("/interno/profesionales/{id}/estado")
+                            .queryParam("actor", actor.getName()).build(id))
+                    .body(estado).retrieve().body(UsuarioRespuesta.class);
+        } catch (RestClientException error) {
+            if (error instanceof RestClientResponseException respuesta && respuesta.getStatusCode().value() == 409) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Resuelve las citas activas antes de desactivar al nutricionista.");
+            }
+            throw EnlaceInterno.error(error);
+        }
     }
 
     @ExceptionHandler(ResponseStatusException.class)

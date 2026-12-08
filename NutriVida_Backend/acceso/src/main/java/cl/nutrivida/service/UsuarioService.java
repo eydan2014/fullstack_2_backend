@@ -107,6 +107,19 @@ public class UsuarioService {
     }
 
     @Transactional
+    public UsuarioRespuesta cambiarEstadoProfesional(String actor, String id, boolean activo) {
+        Usuario cuenta = bloquearCuenta(actor, id);
+        if (!cuenta.getRol().equals(Rol.NUTRICIONISTA.name())) {
+            throw rolDelDirectorio();
+        }
+        if (cuenta.isActivo() != activo) {
+            cuenta.cambiarEstado(activo);
+            sesiones.revocarDeUsuario(id);
+        }
+        return respuesta(cuenta);
+    }
+
+    @Transactional
     public void prepararAdministrador(String correo, String clave) {
         if ((correo.isBlank() && clave.isEmpty()) || usuarios.existsByRol(Rol.ADMINISTRADOR.name())) {
             return;

@@ -106,6 +106,7 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/interno/sesion").authenticated()
                         .requestMatchers(HttpMethod.GET, "/interno/cuentas").permitAll()
                         .requestMatchers(HttpMethod.POST, "/interno/profesionales").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/interno/profesionales/*/estado").permitAll()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(api -> api.jwt(jwt -> jwt
                         .jwtAuthenticationConverter(token -> autenticar(token, sesiones))))

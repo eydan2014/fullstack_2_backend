@@ -1,6 +1,10 @@
 package cl.nutrivida.config;
 
 import cl.nutrivida.service.UsuarioService;
+import cl.nutrivida.interno.ProfesionalOficial;
+import java.util.Locale;
+import java.util.UUID;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
@@ -12,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public class UsuariosIniciales {
     @Bean
     ApplicationRunner prepararUsuarios(UsuarioService usuarios, JdbcTemplate jdbc, Environment entorno,
+                                       PasswordEncoder codificador,
                                        @Value("${nutrivida.admin.correo}") String correo,
                                        @Value("${nutrivida.admin.clave}") String clave) {
         return argumentos -> {
@@ -27,6 +32,18 @@ public class UsuariosIniciales {
                 }
             }
             usuarios.prepararAdministrador(correo, clave);
+            for (ProfesionalOficial profesional : ProfesionalOficial.EQUIPO) {
+                if (Boolean.TRUE.equals(jdbc.queryForObject(
+                        "SELECT EXISTS (SELECT 1 FROM usuarios WHERE id = ?)", Boolean.class, profesional.id()))) {
+                    continue;
+                }
+                jdbc.update("""
+                        INSERT INTO usuarios (id, nombre, correo, clave_hash, rol, activo)
+                        VALUES (?, ?, ?, ?, 'NUTRICIONISTA', TRUE)
+                        """, profesional.id(), profesional.nombre(),
+                        profesional.id().toLowerCase(Locale.ROOT) + "@nutrivida.example",
+                        codificador.encode(UUID.randomUUID().toString()));
+            }
         };
     }
 }

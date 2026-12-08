@@ -15,6 +15,11 @@ public class AgendaRepository {
         this.jdbc = jdbc;
     }
 
+    public boolean tieneFicha(String id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM perfiles_profesionales WHERE profesional_id = ?)", Boolean.class, id));
+    }
+
     public Ficha ficha(String id) {
         return jdbc.query("SELECT especialidad, descripcion FROM perfiles_profesionales WHERE profesional_id = ?",
                 (fila, numero) -> new Ficha(fila.getString("especialidad"), fila.getString("descripcion")), id)
@@ -85,6 +90,13 @@ public class AgendaRepository {
         return jdbc.queryForList("""
                 SELECT DISTINCT paciente_id FROM citas WHERE profesional_id = ? AND estado <> 'CANCELADA'
                 """, String.class, profesionalId);
+    }
+
+    public boolean tieneCitasActivas(String profesionalId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM citas WHERE profesional_id = ?
+                    AND estado NOT IN ('ATENDIDA', 'CANCELADA', 'INASISTENCIA'))
+                """, Boolean.class, profesionalId));
     }
 
     public boolean asignado(String profesionalId, String pacienteId) {

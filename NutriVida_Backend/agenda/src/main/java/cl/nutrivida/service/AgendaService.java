@@ -5,6 +5,11 @@ import cl.nutrivida.model.Servicio;
 import cl.nutrivida.interno.CuentasRemotas;
 import cl.nutrivida.interno.EnlaceInterno;
 import cl.nutrivida.interno.EnlaceInterno.Cuenta;
+import cl.nutrivida.interno.ProfesionalOficial;
+import cl.nutrivida.dto.UsuarioRespuesta;
+import java.util.Map;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import cl.nutrivida.repository.AgendaRepository;
 import cl.nutrivida.repository.ServicioRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,14 +34,43 @@ public class AgendaService {
     private static final Set<String> LIBERADAS = Set.of("CANCELADA", "INASISTENCIA");
     private final AgendaRepository agenda;
     private final CuentasRemotas usuarios;
+    private final RestClient acceso;
     private final ServicioRepository servicios;
 
     public AgendaService(AgendaRepository agenda, ServicioRepository servicios,
                          @Value("${nutrivida.acceso.url}") String url,
                          @Value("${nutrivida.interno.clave}") String clave) {
         this.agenda = agenda;
-        this.usuarios = new CuentasRemotas(EnlaceInterno.cliente(url, clave));
+        this.acceso = EnlaceInterno.cliente(url, clave);
+        this.usuarios = new CuentasRemotas(acceso);
         this.servicios = servicios;
+    }
+
+    @Transactional
+    public void prepararDirectorio() {
+        agenda.bloquear();
+        for (ProfesionalOficial profesional : ProfesionalOficial.EQUIPO) {
+            if (agenda.tieneFicha(profesional.id())) continue;
+            agenda.guardarFicha(profesional.id(), new Ficha(profesional.especialidad(), ""));
+            if (agenda.horarios(profesional.id()).isEmpty()) {
+                agenda.guardarHorarios(profesional.id(), profesional.dias().stream()
+                        .map(dia -> new Horario(dia, profesional.inicio(), profesional.fin())).toList());
+            }
+        }
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public UsuarioRespuesta estadoProfesional(String id, String actor, boolean activo) {
+        agenda.bloquear();
+        if (!activo && agenda.tieneCitasActivas(id)) {
+            throw error(HttpStatus.CONFLICT, "Resuelve las citas activas antes de desactivar al nutricionista.");
+        }
+        try {
+            return acceso.post().uri(uri -> uri.path("/interno/profesionales/{id}/estado").queryParam("actor", actor).build(id))
+                    .body(Map.of("activo", activo)).retrieve().body(UsuarioRespuesta.class);
+        } catch (RestClientException error) {
+            throw EnlaceInterno.error(error);
+        }
     }
 
     public List<Profesional> profesionales() {
