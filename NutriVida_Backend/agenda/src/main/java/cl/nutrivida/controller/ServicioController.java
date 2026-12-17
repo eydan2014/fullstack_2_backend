@@ -5,11 +5,13 @@ import cl.nutrivida.dto.ServicioEstado;
 import cl.nutrivida.model.Servicio;
 import cl.nutrivida.service.ServicioService;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -42,9 +44,11 @@ public class ServicioController {
     @GetMapping("/servicios/{id}")
     @SecurityRequirement(name = "jwt")
     @ApiResponse(responseCode = "200", description = "Servicio encontrado")
-    @ApiResponse(responseCode = "404", description = "Servicio no encontrado", content = @Content)
-    public ResponseEntity<Servicio> buscar(@PathVariable("id") String id) {
-        return ResponseEntity.of(servicio.buscar(id));
+    @ApiResponse(responseCode = "404", description = "Servicio no encontrado",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    public Servicio buscar(@PathVariable("id") String id) {
+        return servicio.buscar(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado."));
     }
 
     @GetMapping("/admin/servicios")
