@@ -29,7 +29,7 @@ public class InicioSesionService {
     @Transactional
     public LoginRespuesta iniciar(LoginSolicitud datos) {
         if (datos.clave().getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave supera el limite de 72 bytes.");
+            throw new ErrorDeCampos("clave", "La clave supera el límite de 72 bytes.");
         }
         Usuario usuario = usuarios.bloquearPorCorreo(datos.correo()).filter(Usuario::isActivo).orElse(null);
         String hash = usuario == null ? hashSinCuenta : usuario.getClaveHash();

@@ -32,7 +32,7 @@ public record RegistroPaciente(
 ) {
     public RegistroPaciente {
         nombre = nombre == null ? null : nombre.strip();
-        correo = correo == null ? null : correo.strip().toLowerCase(Locale.ROOT);
+        correo = correo == null || correo.isBlank() ? null : correo.strip().toLowerCase(Locale.ROOT);
         rut = rut == null ? null : rut.strip();
         telefono = telefono == null ? null : telefono.strip();
     }

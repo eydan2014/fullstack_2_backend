@@ -13,10 +13,8 @@ import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -38,6 +36,7 @@ public class InicioSesionController {
 
     @PostMapping("/login")
     @ApiResponse(responseCode = "200", description = "Sesion iniciada")
+    @ApiResponse(responseCode = "400", description = "Revisa el correo y la clave")
     @ApiResponse(responseCode = "401", description = "Credenciales invalidas", content = @Content)
     public ResponseEntity<LoginRespuesta> iniciar(@Valid @RequestBody LoginSolicitud datos) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.iniciar(datos));
@@ -65,11 +64,6 @@ public class InicioSesionController {
     @ApiResponse(responseCode = "403", description = "La cuenta no tiene el rol Paciente", content = @Content)
     public SesionActiva sesion(JwtAuthenticationToken token) {
         return new SesionActiva(token.getName(), token.getToken().getClaimAsString("rol"));
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ProblemDetail errorDeSesion(ResponseStatusException error) {
-        return error.getBody();
     }
 
     public record SesionActiva(String id, String rol) {

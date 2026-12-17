@@ -3,19 +3,13 @@ package cl.nutrivida.controller;
 import cl.nutrivida.dto.DatosUsuario;
 import cl.nutrivida.dto.UsuarioEstado;
 import cl.nutrivida.dto.UsuarioRespuesta;
+import cl.nutrivida.service.AgendaUsuarios;
 import cl.nutrivida.service.UsuarioService;
-import cl.nutrivida.interno.EnlaceInterno;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,20 +19,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/usuarios")
 @SecurityRequirement(name = "jwt")
 public class UsuarioController {
     private final UsuarioService usuarios;
+    private final AgendaUsuarios agenda;
 
-    private final RestClient agenda;
-
-    public UsuarioController(UsuarioService usuarios, @Value("${nutrivida.agenda.url}") String url,
-                             @Value("${nutrivida.interno.clave}") String clave) {
+    public UsuarioController(UsuarioService usuarios, AgendaUsuarios agenda) {
         this.usuarios = usuarios;
-        this.agenda = EnlaceInterno.cliente(url, clave);
+        this.agenda = agenda;
     }
 
     @GetMapping("/me")
@@ -74,20 +65,6 @@ public class UsuarioController {
         if (!usuarios.buscar(id).rol().equals("NUTRICIONISTA")) {
             return usuarios.cambiarEstado(actor.getName(), id, estado.activo());
         }
-        try {
-            return agenda.post().uri(uri -> uri.path("/interno/profesionales/{id}/estado")
-                            .queryParam("actor", actor.getName()).build(id))
-                    .body(estado).retrieve().body(UsuarioRespuesta.class);
-        } catch (RestClientException error) {
-            if (error instanceof RestClientResponseException respuesta && respuesta.getStatusCode().value() == 409) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Resuelve las citas activas antes de desactivar al nutricionista.");
-            }
-            throw EnlaceInterno.error(error);
-        }
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ProblemDetail errorDeUsuario(ResponseStatusException error) {
-        return error.getBody();
+        return agenda.estadoProfesional(actor.getName(), id, estado);
     }
 }

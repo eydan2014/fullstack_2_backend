@@ -9,8 +9,10 @@ import cl.nutrivida.repository.SesionRepository;
 import cl.nutrivida.repository.UsuarioRepository;
 import jakarta.validation.Validator;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,13 +26,15 @@ public class UsuarioService {
     private final SesionRepository sesiones;
     private final PasswordEncoder codificador;
     private final Validator validador;
+    private final AgendaUsuarios agenda;
 
     public UsuarioService(UsuarioRepository usuarios, SesionRepository sesiones,
-                          PasswordEncoder codificador, Validator validador) {
+                          PasswordEncoder codificador, Validator validador, AgendaUsuarios agenda) {
         this.usuarios = usuarios;
         this.sesiones = sesiones;
         this.codificador = codificador;
         this.validador = validador;
+        this.agenda = agenda;
     }
 
     public UsuarioRespuesta buscar(String id) {
@@ -75,6 +79,7 @@ public class UsuarioService {
         if (nutricionista != (datos.rol() == Rol.NUTRICIONISTA)) {
             throw rolDelDirectorio();
         }
+        if (datos.rol() != Rol.PACIENTE) exigirSinCitas(cuenta);
         Identidad identidad = validarIdentidad(datos);
         comprobarUnicos(datos.correo(), identidad.rut(), id);
         boolean revocar = !cuenta.getRol().equals(datos.rol().name())
@@ -100,10 +105,18 @@ public class UsuarioService {
             if (cuenta.getRol().equals(Rol.NUTRICIONISTA.name())) {
                 throw rolDelDirectorio();
             }
+            if (!activo) exigirSinCitas(cuenta);
             cuenta.cambiarEstado(activo);
             sesiones.revocarDeUsuario(id);
         }
         return respuesta(cuenta);
+    }
+
+    private void exigirSinCitas(Usuario cuenta) {
+        if (cuenta.getRol().equals(Rol.PACIENTE.name()) && agenda.tieneCitasActivas(cuenta.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Resuelve las citas activas antes de desactivar al paciente o cambiar su rol.");
+        }
     }
 
     @Transactional
@@ -156,7 +169,7 @@ public class UsuarioService {
         boolean rutOcupado = rut != null && usuarios.findByRut(rut)
                 .filter(cuenta -> !cuenta.getId().equals(id)).isPresent();
         if (correoOcupado || rutOcupado) {
-            throw duplicado();
+            throw duplicado(correoOcupado, rutOcupado);
         }
     }
 
@@ -164,28 +177,28 @@ public class UsuarioService {
         try {
             return usuarios.saveAndFlush(cuenta);
         } catch (DataIntegrityViolationException error) {
-            throw duplicado();
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Revisa si el correo o el RUT ya están registrados.", error);
         }
     }
 
     private Identidad validarIdentidad(DatosUsuario datos) {
         if (datos.rol() == Rol.PACIENTE && datos.rut() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingresa el RUT del paciente.");
+            throw new ErrorDeCampos("rut", "Ingresa el RUT del paciente.");
         }
         String telefono = datos.telefono();
         if ((datos.rol() == Rol.PACIENTE && telefono == null)
                 || (telefono != null && !telefono.matches("\\+?[0-9]{9,12}"))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingresa un telefono valido.");
+            throw new ErrorDeCampos("telefono", "Ingresa de 9 a 12 dígitos, con + opcional.");
         }
         return new Identidad(datos.rut() == null ? null : normalizarRut(datos.rut()), telefono);
     }
 
     private String codificarClave(String clave) {
         if (clave == null || clave.isBlank() || clave.length() < 8) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave debe tener al menos 8 caracteres.");
+            throw new ErrorDeCampos("clave", "La clave debe tener al menos 8 caracteres.");
         }
         if (clave.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave supera el limite de 72 bytes.");
+            throw new ErrorDeCampos("clave", "La clave supera el límite de 72 bytes.");
         }
         return codificador.encode(clave);
     }
@@ -219,11 +232,14 @@ public class UsuarioService {
     }
 
     private ResponseStatusException rutInvalido() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingresa un RUT valido con digito verificador.");
+        return new ErrorDeCampos("rut", "Ingresa un RUT válido con dígito verificador.");
     }
 
-    private ResponseStatusException duplicado() {
-        return new ResponseStatusException(HttpStatus.CONFLICT, "El correo o el RUT ya esta registrado.");
+    private ResponseStatusException duplicado(boolean correo, boolean rut) {
+        Map<String, String> errores = new LinkedHashMap<>();
+        if (correo) errores.put("correo", "El correo ya está registrado.");
+        if (rut) errores.put("rut", "El RUT ya está registrado.");
+        return new ErrorDeCampos(HttpStatus.CONFLICT, String.join(" ", errores.values()), errores);
     }
 
     private ResponseStatusException rolDelDirectorio() {
