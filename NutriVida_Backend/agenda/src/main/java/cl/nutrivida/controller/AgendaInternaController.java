@@ -1,11 +1,11 @@
 package cl.nutrivida.controller;
 
+import cl.nutrivida.dto.UsuarioRespuesta;
 import cl.nutrivida.interno.EnlaceInterno;
 import cl.nutrivida.service.AgendaService;
-import cl.nutrivida.dto.UsuarioRespuesta;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import io.swagger.v3.oas.annotations.Hidden;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,6 +26,13 @@ public class AgendaInternaController {
         EnlaceInterno.verificar(clave, acceso);
         return agenda.asignado(profesional, paciente);
     }
+
+    @GetMapping("/interno/pacientes/{id}/citas-activas")
+    public boolean citasActivas(@PathVariable String id, @RequestHeader(EnlaceInterno.CABECERA) String acceso) {
+        EnlaceInterno.verificar(clave, acceso);
+        return agenda.tieneCitasActivasPaciente(id);
+    }
+
     @PostMapping("/interno/profesionales/{id}/estado")
     public UsuarioRespuesta estado(@PathVariable String id, @RequestParam String actor,
                                    @RequestHeader(EnlaceInterno.CABECERA) String acceso,

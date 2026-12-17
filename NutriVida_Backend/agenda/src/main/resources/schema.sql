@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS citas (
     motivo VARCHAR(300) NOT NULL,
     estado VARCHAR(20) NOT NULL,
     duracion_minutos INTEGER NOT NULL,
+    servicio_nombre VARCHAR(255),
+    servicio_precio DECIMAL(12, 2),
+    servicio_tipo VARCHAR(255),
+    servicio_modalidad VARCHAR(255),
+    version BIGINT NOT NULL DEFAULT 0,
     FOREIGN KEY (servicio_id) REFERENCES servicios(id)
 );
 

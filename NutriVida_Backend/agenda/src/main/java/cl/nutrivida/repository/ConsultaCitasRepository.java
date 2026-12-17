@@ -18,11 +18,9 @@ public class ConsultaCitasRepository {
     public boolean tieneCitasActivas(String servicioId) {
         try {
             Boolean existen = jdbc.queryForObject("""
-                    SELECT EXISTS (
-                        SELECT 1 FROM citas
-                        WHERE servicio_id = ?
-                          AND (estado IS NULL OR UPPER(TRIM(estado)) NOT IN ('CANCELADA', 'ATENDIDA', 'INASISTENCIA'))
-                    )
+                    SELECT COUNT(*) > 0 FROM citas
+                    WHERE servicio_id = ?
+                      AND (estado IS NULL OR UPPER(TRIM(estado)) NOT IN ('CANCELADA', 'ATENDIDA', 'INASISTENCIA'))
                     """, Boolean.class, servicioId);
             return Boolean.TRUE.equals(existen);
         } catch (BadSqlGrammarException error) {

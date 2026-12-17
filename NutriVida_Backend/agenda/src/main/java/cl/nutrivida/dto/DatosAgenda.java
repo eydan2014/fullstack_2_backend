@@ -20,11 +20,18 @@ public final class DatosAgenda {
                             @NotBlank @Size(max = 36) String profesionalId,
                             @NotBlank @Size(max = 255) String servicioId,
                             @NotNull LocalDate fecha, @NotNull LocalTime hora,
-                            @NotBlank @Size(max = 300) String motivo) {}
+                            @NotBlank @Size(max = 300) String motivo, @PositiveOrZero Long version) {}
 
     public record Cita(String id, String pacienteId, String profesionalId, String servicioId,
                        LocalDate fecha, LocalTime hora, String motivo, String estado,
-                       int duracionMinutos, String servicioNombre, BigDecimal precio) {}
+                       int duracionMinutos, String servicioNombre, BigDecimal precio, String servicioTipo,
+                       String servicioModalidad, long version, String pacienteNombre, String profesionalNombre) {
+        public Cita conNombres(String paciente, String profesional) {
+            return new Cita(id, pacienteId, profesionalId, servicioId, fecha, hora, motivo, estado,
+                    duracionMinutos, servicioNombre, precio, servicioTipo, servicioModalidad, version, paciente, profesional);
+        }
+    }
 
-    public record Estado(@NotBlank @Pattern(regexp = "CONFIRMADA|CANCELADA|ATENDIDA|INASISTENCIA") String estado) {}
+    public record Estado(@NotBlank @Pattern(regexp = "CONFIRMADA|CANCELADA|ATENDIDA|INASISTENCIA") String estado,
+                         @NotNull @PositiveOrZero Long version) {}
 }

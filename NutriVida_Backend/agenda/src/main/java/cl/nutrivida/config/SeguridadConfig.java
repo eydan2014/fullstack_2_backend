@@ -44,7 +44,7 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/citas").hasAnyRole("ADMINISTRADOR", "SECRETARIA", "PACIENTE")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/citas/*").hasAnyRole("ADMINISTRADOR", "SECRETARIA", "PACIENTE")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/citas/*/estado").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/interno/asignacion").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/interno/asignacion", "/interno/pacientes/*/citas-activas").permitAll()
                         .requestMatchers(HttpMethod.POST, "/interno/profesionales/*/estado").permitAll()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(api -> api.jwt(jwt -> jwt.jwtAuthenticationConverter(AutenticacionRemota::autenticar)))

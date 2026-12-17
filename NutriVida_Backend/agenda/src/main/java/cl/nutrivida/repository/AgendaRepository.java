@@ -17,7 +17,7 @@ public class AgendaRepository {
 
     public boolean tieneFicha(String id) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM perfiles_profesionales WHERE profesional_id = ?)", Boolean.class, id));
+                "SELECT COUNT(*) > 0 FROM perfiles_profesionales WHERE profesional_id = ?", Boolean.class, id));
     }
 
     public Ficha ficha(String id) {
@@ -48,37 +48,54 @@ public class AgendaRepository {
 
     public List<Cita> citas(String condicion, Object... parametros) {
         return jdbc.query("""
-                SELECT c.*, s.nombre AS servicio_nombre, s.precio
-                FROM citas c JOIN servicios s ON s.id = c.servicio_id
+                SELECT c.* FROM citas c
                 WHERE
                 """ + " " + condicion + " ORDER BY c.fecha, c.hora, c.id", (fila, numero) -> new Cita(
                 fila.getString("id"), fila.getString("paciente_id"), fila.getString("profesional_id"),
                 fila.getString("servicio_id"), fila.getObject("fecha", LocalDate.class),
                 fila.getObject("hora", LocalTime.class), fila.getString("motivo"), fila.getString("estado"),
-                fila.getInt("duracion_minutos"), fila.getString("servicio_nombre"), fila.getBigDecimal("precio")),
+                fila.getInt("duracion_minutos"), fila.getString("servicio_nombre"), fila.getBigDecimal("servicio_precio"),
+                fila.getString("servicio_tipo"), fila.getString("servicio_modalidad"), fila.getLong("version"), null, null),
                 parametros);
     }
 
-    public void guardarCita(Cita cita, boolean nueva) {
-        String sql = nueva ? """
+    public void crearCita(Cita cita) {
+        jdbc.update("""
                 INSERT INTO citas (paciente_id, profesional_id, servicio_id, fecha, hora, motivo, estado,
-                                   duracion_minutos, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """ : """
-                UPDATE citas SET paciente_id = ?, profesional_id = ?, servicio_id = ?, fecha = ?, hora = ?,
-                                 motivo = ?, estado = ?, duracion_minutos = ? WHERE id = ?
-                """;
-        jdbc.update(sql, cita.pacienteId(), cita.profesionalId(), cita.servicioId(), cita.fecha(), cita.hora(),
-                cita.motivo(), cita.estado(), cita.duracionMinutos(), cita.id());
+                                   duracion_minutos, servicio_nombre, servicio_precio, servicio_tipo, servicio_modalidad, id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, cita.pacienteId(), cita.profesionalId(), cita.servicioId(), cita.fecha(), cita.hora(),
+                cita.motivo(), cita.estado(), cita.duracionMinutos(), cita.servicioNombre(), cita.precio(),
+                cita.servicioTipo(), cita.servicioModalidad(), cita.id());
     }
 
-    public void estado(String id, String estado) {
-        jdbc.update("UPDATE citas SET estado = ? WHERE id = ?", estado, id);
+    public boolean reprogramar(Cita cita, long versionAnterior) {
+        return jdbc.update("""
+                UPDATE citas SET profesional_id = ?, servicio_id = ?, fecha = ?, hora = ?, motivo = ?, estado = ?,
+                                 duracion_minutos = ?, servicio_nombre = ?, servicio_precio = ?, servicio_tipo = ?,
+                                 servicio_modalidad = ?, version = version + 1
+                WHERE id = ? AND paciente_id = ? AND version = ?
+                """, cita.profesionalId(), cita.servicioId(), cita.fecha(), cita.hora(), cita.motivo(), cita.estado(),
+                cita.duracionMinutos(), cita.servicioNombre(), cita.precio(), cita.servicioTipo(), cita.servicioModalidad(),
+                cita.id(), cita.pacienteId(), versionAnterior) == 1;
+    }
+
+    public boolean estado(String id, String estado, long version) {
+        return jdbc.update("UPDATE citas SET estado = ?, version = version + 1 WHERE id = ? AND version = ?",
+                estado, id, version) == 1;
     }
 
     public boolean tieneAtencionPresencial(String pacienteId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM citas c JOIN servicios s ON s.id = c.servicio_id
-                    WHERE c.paciente_id = ? AND c.estado = 'ATENDIDA' AND UPPER(s.modalidad) LIKE 'PRESENCIAL%')
+                SELECT COUNT(*) > 0 FROM citas WHERE paciente_id = ? AND estado = 'ATENDIDA'
+                    AND UPPER(TRIM(servicio_tipo)) = 'CONSULTA' AND UPPER(TRIM(servicio_modalidad)) = 'PRESENCIAL'
+                """, Boolean.class, pacienteId));
+    }
+
+    public boolean tieneCitasActivasPaciente(String pacienteId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT COUNT(*) > 0 FROM citas WHERE paciente_id = ?
+                    AND estado NOT IN ('ATENDIDA', 'CANCELADA', 'INASISTENCIA')
                 """, Boolean.class, pacienteId));
     }
 
@@ -94,15 +111,15 @@ public class AgendaRepository {
 
     public boolean tieneCitasActivas(String profesionalId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM citas WHERE profesional_id = ?
-                    AND estado NOT IN ('ATENDIDA', 'CANCELADA', 'INASISTENCIA'))
+                SELECT COUNT(*) > 0 FROM citas WHERE profesional_id = ?
+                    AND estado NOT IN ('ATENDIDA', 'CANCELADA', 'INASISTENCIA')
                 """, Boolean.class, profesionalId));
     }
 
     public boolean asignado(String profesionalId, String pacienteId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM citas WHERE profesional_id = ? AND paciente_id = ?
-                               AND estado <> 'CANCELADA')
+                SELECT COUNT(*) > 0 FROM citas WHERE profesional_id = ? AND paciente_id = ?
+                               AND estado <> 'CANCELADA'
                 """, Boolean.class, profesionalId, pacienteId));
     }
 }
