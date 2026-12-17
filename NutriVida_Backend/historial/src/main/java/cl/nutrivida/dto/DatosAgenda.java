@@ -16,6 +16,7 @@ public final class DatosAgenda {
     public record Medicion(String id, String pacienteId, String profesionalId, LocalDate fecha,
                           BigDecimal peso, BigDecimal altura, BigDecimal cintura, BigDecimal imc) {}
     public record PlanDatos(@NotBlank @Size(max = 36) String pacienteId, @NotBlank @Size(max = 3000) String contenido) {}
-    public record Plan(String id, String pacienteId, String profesionalId, LocalDate fecha, String contenido) {}
+    public record Plan(String id, String pacienteId, String profesionalId, String profesionalNombre,
+                       LocalDate fecha, String contenido) {}
     public record Historial(List<Medicion> mediciones, List<Plan> planes) {}
 }

@@ -4,9 +4,12 @@ import cl.nutrivida.dto.DatosAgenda.*;
 import cl.nutrivida.service.HistorialService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -46,6 +49,23 @@ public class HistorialController {
     @ExceptionHandler(ResponseStatusException.class)
     public ProblemDetail error(ResponseStatusException error) {
         return error.getBody();
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail datosInvalidos(MethodArgumentNotValidException error) {
+        Map<String, String> errores = new LinkedHashMap<>();
+        error.getBindingResult().getFieldErrors().forEach(campo -> errores.putIfAbsent(campo.getField(),
+                switch (campo.getField()) {
+                    case "fecha" -> "Ingresa una fecha de medición válida.";
+                    case "peso" -> "Ingresa de 2 a 350 kg, con hasta dos decimales.";
+                    case "altura" -> "Ingresa de 40 a 250 cm, con hasta dos decimales.";
+                    case "cintura" -> "Ingresa de 20 a 250 cm, con hasta dos decimales.";
+                    case "contenido" -> "Escribe un plan de 10 a 3000 caracteres.";
+                    default -> "Selecciona un paciente válido.";
+                }));
+        ProblemDetail detalle = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Revisa los datos de la ficha.");
+        detalle.setProperty("errores", errores);
+        return detalle;
     }
 
     private String rol(JwtAuthenticationToken token) {

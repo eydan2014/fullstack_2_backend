@@ -17,7 +17,7 @@ public class HistorialRepository {
     }
 
     public List<Medicion> mediciones(String condicion, Object... parametros) {
-        return jdbc.query("SELECT * FROM mediciones WHERE " + condicion + " ORDER BY fecha, id", (fila, numero) -> {
+        return jdbc.query("SELECT * FROM mediciones WHERE " + condicion + " ORDER BY fecha, orden_creacion", (fila, numero) -> {
             BigDecimal peso = fila.getBigDecimal("peso");
             BigDecimal altura = fila.getBigDecimal("altura");
             BigDecimal imc = peso.divide(altura.movePointLeft(2).pow(2), 2, RoundingMode.HALF_UP);
@@ -41,16 +41,16 @@ public class HistorialRepository {
     }
 
     public List<Plan> planes(String condicion, Object... parametros) {
-        return jdbc.query("SELECT * FROM planes_nutricionales WHERE " + condicion + " ORDER BY fecha, id",
+        return jdbc.query("SELECT * FROM planes_nutricionales WHERE " + condicion + " ORDER BY fecha, orden_creacion",
                 (fila, numero) -> new Plan(fila.getString("id"), fila.getString("paciente_id"),
-                        fila.getString("profesional_id"), fila.getObject("fecha", LocalDate.class),
+                        fila.getString("profesional_id"), fila.getString("profesional_nombre"), fila.getObject("fecha", LocalDate.class),
                         fila.getString("contenido")), parametros);
     }
 
     public void crearPlan(Plan plan) {
         jdbc.update("""
-                INSERT INTO planes_nutricionales (id, paciente_id, profesional_id, fecha, contenido)
-                VALUES (?, ?, ?, ?, ?)
-                """, plan.id(), plan.pacienteId(), plan.profesionalId(), plan.fecha(), plan.contenido());
+                INSERT INTO planes_nutricionales (id, paciente_id, profesional_id, profesional_nombre, fecha, contenido)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, plan.id(), plan.pacienteId(), plan.profesionalId(), plan.profesionalNombre(), plan.fecha(), plan.contenido());
     }
 }
